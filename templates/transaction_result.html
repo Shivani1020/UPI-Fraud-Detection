@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction Analysis - UPI Fraud Detection{% endblock %}
+
+{% block content %}
+
+{% set risk = adjusted_risk if adjusted_risk is defined else transaction.risk_score %}
+
+<div class="row justify-content-center">
+    <div class="col-xl-10 col-lg-12">
+
+        <!-- ================= TRANSACTION HEADER ================= -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">
+                        <i class="fas fa-search-dollar me-2"></i>
+                        Transaction Analysis #{{ transaction.id }}
+                    </h3>
+
+                    {% if risk > 0.7 %}
+                        <span class="badge bg-danger fs-6">HIGH RISK</span>
+                    {% elif risk > 0.4 %}
+                        <span class="badge bg-warning fs-6">MEDIUM RISK</span>
+                    {% else %}
+                        <span class="badge bg-success fs-6">LOW RISK</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card-body">
+                <div class="row">
+
+                    <!-- ================= RISK GAUGE ================= -->
+                    <div class="col-md-4 mb-3">
+                        <div class="text-center">
+                            <div class="risk-gauge mb-3">
+                                <div class="risk-circle {{ 'high' if risk > 0.7 else 'medium' if risk > 0.4 else 'low' }}">
+                                    <div class="risk-inner">
+                                        <div class="risk-percentage">
+                                            {{ "%.0f"|format(risk * 100) }}%
+                                        </div>
+                                        <div class="risk-label">Adjusted Risk</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-muted small">
+                                ML Risk:
+                                <strong>{{ "%.0f"|format(transaction.risk_score * 100) }}%</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ================= TRANSACTION DETAILS ================= -->
+                    <div class="col-md-8">
+                        <div class="row">
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label small text-muted">Amount</label>
+                                <div class="fw-bold fs-4 text-primary">
+                                    ₹{{ "%.2f"|format(transaction.amount) }}
+                                </div>
+                            </div>
+
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label small text-muted">Transaction Type</label>
+                                <div class="fw-medium">{{ transaction.transaction_type }}</div>
+                            </div>
+
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label small text-muted">From</label>
+                                <div class="fw-medium text-truncate">{{ transaction.sender_id }}</div>
+                            </div>
+
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label small text-muted">To</label>
+                                <div class="fw-medium text-truncate">{{ transaction.receiver_id }}</div>
+                            </div>
+
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label small text-muted">Timestamp</label>
+                                <div class="fw-medium">
+                                    {{ transaction.timestamp.strftime('%d %b %Y, %H:%M:%S') }}
+                                </div>
+                            </div>
+
+                            <div class="col-sm-6 mb-3">
+                                <label class="form-label small text-muted">Location</label>
+                                <div class="fw-medium">
+                                    {{ transaction.location or 'Not specified' }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= RISK ANALYSIS & ALERTS ================= -->
+        <div class="row">
+
+            <!-- Risk Analysis -->
+            <div class="col-md-6 mb-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-transparent">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-chart-line me-2"></i>Risk Analysis
+                        </h5>
+                    </div>
+
+                    <div class="card-body">
+                        {% if reasons %}
+                            <ul class="list-unstyled">
+                                {% for reason in reasons %}
+                                <li class="mb-2">
+                                    <i class="fas fa-exclamation-circle text-warning me-2"></i>
+                                    {{ reason }}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="text-muted mb-0">
+                                No suspicious behavior detected for this transaction.
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts -->
+            <div class="col-md-6 mb-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-transparent">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-bell me-2"></i>Security Alerts
+                        </h5>
+                    </div>
+
+                    <div class="card-body">
+                        {% if alerts %}
+                            {% for alert in alerts %}
+                            <div class="alert alert-{{ 'danger' if alert.severity == 'HIGH' else 'warning' if alert.severity == 'MEDIUM' else 'info' }}">
+                                <strong>{{ alert.alert_type.replace('_',' ').title() }}</strong>
+                                <p class="mb-1">{{ alert.message }}</p>
+                                <small class="text-muted">
+                                    {{ alert.timestamp.strftime('%d %b %Y, %H:%M') }}
+                                </small>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-muted text-center mb-0">
+                                No alerts generated for this transaction.
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ================= ACTIONS ================= -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary me-3">
+                    <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                </a>
+                <a href="{{ url_for('main.test_transaction') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-plus me-2"></i>Test Another
+                </a>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ================= STYLES ================= -->
+<style>
+.risk-gauge {
+    width: 130px;
+    height: 130px;
+    margin: auto;
+}
+
+.risk-circle {
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.risk-circle.low { background: #D1FAE5; }
+.risk-circle.medium { background: #FEF3C7; }
+.risk-circle.high { background: #FEE2E2; }
+
+.risk-inner {
+    width: 90px;
+    height: 90px;
+    background: white;
+    border-radius: 50%;
+    text-align: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.risk-percentage {
+    font-size: 1.7rem;
+    font-weight: 700;
+}
+
+.risk-label {
+    font-size: 0.75rem;
+    color: #6B7280;
+}
+</style>
+
+{% endblock %}
